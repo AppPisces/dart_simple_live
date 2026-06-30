@@ -1,4 +1,4 @@
-name: Build iOS
+name: iOS Build (Unsigned IPA)
 
 on:
   workflow_dispatch:
@@ -6,10 +6,6 @@ on:
 jobs:
   build:
     runs-on: macos-latest
-
-    defaults:
-      run:
-        working-directory: simple_live_app
 
     steps:
       - name: Checkout
@@ -19,23 +15,31 @@ jobs:
         uses: subosito/flutter-action@v2
         with:
           channel: stable
+          cache: true
 
-      - name: Flutter Version
-        run: flutter --version
-
-      - name: Install Dependencies
+      - name: Get dependencies
+        working-directory: simple_live_app
         run: flutter pub get
 
       - name: Install CocoaPods
-        run: |
-          cd ios
-          pod install
+        working-directory: simple_live_app/ios
+        run: pod install --repo-update
 
-      - name: Build iOS
+      - name: Build iOS (no codesign)
+        working-directory: simple_live_app
         run: flutter build ios --release --no-codesign
 
-      - name: Upload Build
+      - name: Create IPA folder
+        run: |
+          mkdir -p Payload
+          cp -r simple_live_app/build/ios/iphoneos/Runner.app Payload/
+
+      - name: Zip to IPA
+        run: |
+          zip -r SimpleLive.ipa Payload
+
+      - name: Upload IPA
         uses: actions/upload-artifact@v4
         with:
-          name: ios-build
-          path: simple_live_app/build/ios/iphoneos
+          name: unsigned-ipa
+          path: SimpleLive.ipa
